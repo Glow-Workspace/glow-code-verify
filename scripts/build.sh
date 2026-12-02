@@ -57,6 +57,29 @@ s = re.sub(r'"host_permissions": \[[^\]]*\]', '"host_permissions": ' + json.dump
 open(p, "w").write(s)
 EOF
 
+# Glow Mail's web clients: origin -> anchor (the OpenBao web-manifest key's
+# public half), from glow-mail's deploy/web-anchors.json (GLOW_MAIL_REPO overrides).
+MAIL_ANCHORS="${GLOW_MAIL_REPO:-$EXT/../glow-mail}/deploy/web-anchors.json"
+if [ -f "$MAIL_ANCHORS" ]; then
+python3 - "$OUT" "$MAIL_ANCHORS" <<'EOF'
+import json, re, sys
+out, fj = sys.argv[1], sys.argv[2]
+a = json.load(open(fj))["anchors"]          # [{"origin": "http://h:p", "pub": "..."}]
+p = f"{out}/content.js"; s = open(p).read()
+add = "".join(f'    "{x["origin"].split("://")[1]}": "{x["pub"]}",\n' for x in a)
+s = re.sub(r"(IDENTITY_PUBS = \{\n)", lambda m: m.group(1) + add, s, count=1)
+open(p, "w").write(s)
+p = f"{out}/manifest.json"; m = json.load(open(p))
+for x in a:
+    scheme, rest = x["origin"].split("://")
+    pat = f"{scheme}://{rest.split(':')[0]}/*"
+    for lst in (m["content_scripts"][0]["matches"], m["host_permissions"]):
+        if pat not in lst: lst.append(pat)
+json.dump(m, open(p, "w"), indent=2)
+print(f"mail: {len(a)} anchors: {', '.join(x['origin'] for x in a)}")
+EOF
+fi
+
 # Gate: every flavor's host in BOTH files' pattern sets, every flavor's
 # pub in content.js — and nothing else.
 python3 - "$OUT" "$ENVS_JSON" <<'EOF'

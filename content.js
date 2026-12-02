@@ -24,7 +24,9 @@
   const IDENTITY_PUBS = {
     "meet-web.glow-im.com": "BVs8SY77q3COnqm9zsZVNiEJ3o0pQpdoAK+GW9afEMk=",
   };
-  const DEPLOYMENT_IDENTITY_PUB_B64 = IDENTITY_PUBS[location.hostname];
+  // Keys are hostnames, or host:port where one host serves several apps
+  // (Glow Mail's dev web client on gw1 shares its host with other services).
+  const DEPLOYMENT_IDENTITY_PUB_B64 = IDENTITY_PUBS[location.host] || IDENTITY_PUBS[location.hostname];
   if (!DEPLOYMENT_IDENTITY_PUB_B64) return; // matched host without an anchor — never verify blind
   // Two signed lanes, one deployment identity. The admin console lives
   // on the dedicated meet-admin.<base> host under /admin (legacy
@@ -37,7 +39,7 @@
   // Freshness is per-host AND per-lane: each deployment's issuedAt is an
   // independent clock, so a shared key would false-flag cross-deployment
   // visits as rollbacks.
-  const STORE_KEY = `maxIssuedAt:${location.hostname}:${ADMIN ? "admin" : "web"}`;
+  const STORE_KEY = `maxIssuedAt:${location.host}:${ADMIN ? "admin" : "web"}`;
   const CODE_RE = /\.(m?js|wasm)$/;
   const SKIP_PATHS = new Set([
     MANIFEST_URL, `${BASE}/manifest.unsigned.json`, `${BASE}/__web-anchor-reset`,
